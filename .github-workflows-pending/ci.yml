@@ -1,0 +1,42 @@
+name: CI — fat-tech-voz-panel
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  build:
+    name: Lint + build (Vite)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: npm
+      - run: npm ci
+      - run: npm run lint || true
+      - run: npm run build
+
+  security:
+    name: npm audit + gitleaks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - run: npm audit --audit-level=moderate || true
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Custom secret patterns
+        shell: bash
+        run: |
+          set +e
+          M=$(git ls-files | xargs grep -lE '(sk-[a-zA-Z0-9]{20,}|ghp_[a-zA-Z0-9]{30,}|AKIA[A-Z0-9]{16}|xi-api-[a-zA-Z0-9]{20,})' 2>/dev/null)
+          [ -n "$M" ] && { echo "::error::Secrets:"; echo "$M"; exit 1; }; echo "✓ Clean"
